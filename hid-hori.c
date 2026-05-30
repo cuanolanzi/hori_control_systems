@@ -154,15 +154,15 @@ static const __u8 tcs_shifter_rdesc_fixed[] = {
 };
 
 static const s32 hat_to_axis[9][2] = {
-	{0, 0},
-	{0, -1},
-	{1, -1},
-	{1, 0},
-	{1, 1},
-	{0, 1},
-	{-1, 1},
-	{-1, 0},
-	{-1, -1},
+	{0, -1},   /* 0 = up */
+	{1, -1},   /* 1 = up/right */
+	{1, 0},    /* 2 = right */
+	{1, 1},    /* 3 = down/right */
+	{0, 1},    /* 4 = down */
+	{-1, 1},   /* 5 = down/left */
+	{-1, 0},   /* 6 = left */
+	{-1, -1},  /* 7 = up/left */
+	{0, 0},    /* 8 = neutral */
 };
 
 static const __u8 *hori_report_fixup(struct hid_device *hdev, __u8 *rdesc,
@@ -193,18 +193,21 @@ static void parse_tcs_axis_report(struct input_dev *input_dev, u8 *data)
 {
 	u8 hat = data[1] & 0x0f;
 
-	input_report_abs(input_dev, ABS_X, data[14] << 8);
+	input_report_abs(input_dev, ABS_X, data[10] << 8);
 	input_report_abs(input_dev, ABS_Y, data[12] << 8);
-	input_report_abs(input_dev, ABS_WHEEL, data[10]  << 8);
+	input_report_abs(input_dev, ABS_WHEEL, data[14] << 8);
 	input_report_abs(input_dev, ABS_RX, data[16] << 8);
 	input_report_abs(input_dev, ABS_RY, data[18] << 8);
 	input_report_abs(input_dev, ABS_CLUTCH, data[20] << 8);
 	input_report_abs(input_dev, ABS_GAS, data[22] << 8);
 	input_report_abs(input_dev, ABS_BRAKE, data[24]  << 8);
 
-	/* Hat is always the upper nibble of the penultimate byte of the report. This hatswitch is very tricky */
-	input_report_abs(input_dev, ABS_HAT0X, hat_to_axis[hat][2]);
-	input_report_abs(input_dev, ABS_HAT0Y, -hat_to_axis[hat][6]);
+	if (hat > 8) {
+	    hat = 8;
+	}
+
+	input_report_abs(input_dev, ABS_HAT0X, hat_to_axis[hat][0]);
+	input_report_abs(input_dev, ABS_HAT0Y, hat_to_axis[hat][1]);
 
 	input_report_abs(input_dev, ABS_MISC, data[26] << 8);
 }
