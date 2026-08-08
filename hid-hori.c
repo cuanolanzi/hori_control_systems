@@ -43,7 +43,7 @@ static const __u8 tcs_wheel_rdesc_fixed[] = {
 	0x15, 0x00,                    //  Logical Minimum (0)                   8
 	0x25, 0x07,                    //  Logical Maximum (7)                   10
 	0x35, 0x00,                    //  Physical Minimum (0)                  12
-	0x46, 0x3b, 0x07, 0x08,        //  Physical Maximum (315)                14
+	0x46, 0x3b, 0x01,              //  Physical Maximum (315)                14
 	0x65, 0x14,                    //  Unit (EnglishRotation: deg)           17
 	0x09, 0x39,                    //  Usage (Hat switch)                    19
 	0x75, 0x04,                    //  Report Size (4)                       21
@@ -193,14 +193,14 @@ static void parse_tcs_axis_report(struct input_dev *input_dev, u8 *data)
 {
 	u8 hat = data[1] & 0x0f;
 
-	input_report_abs(input_dev, ABS_WHEEL, data[10] << 8);
-	input_report_abs(input_dev, ABS_Y, data[12] << 8);
-	input_report_abs(input_dev, ABS_X, data[14] << 8);
-	input_report_abs(input_dev, ABS_RX, data[16] << 8);
-	input_report_abs(input_dev, ABS_RY, data[18] << 8);
-	input_report_abs(input_dev, ABS_CLUTCH, data[20] << 8);
-	input_report_abs(input_dev, ABS_GAS, data[22] << 8);
-	input_report_abs(input_dev, ABS_BRAKE, data[24]  << 8);
+	input_report_abs(input_dev, ABS_WHEEL, get_unaligned_le16(&data[9]));
+	input_report_abs(input_dev, ABS_Y, get_unaligned_le16(&data[11]));
+	input_report_abs(input_dev, ABS_X, get_unaligned_le16(&data[13]));
+	input_report_abs(input_dev, ABS_RX, get_unaligned_le16(&data[15]));
+	input_report_abs(input_dev, ABS_RY, get_unaligned_le16(&data[17]));
+	input_report_abs(input_dev, ABS_CLUTCH, get_unaligned_le16(&data[19]));
+	input_report_abs(input_dev, ABS_GAS, get_unaligned_le16(&data[21]));
+	input_report_abs(input_dev, ABS_BRAKE, get_unaligned_le16(&data[23]));
 
 	if (hat > 8) {
 	    hat = 8;
@@ -208,8 +208,6 @@ static void parse_tcs_axis_report(struct input_dev *input_dev, u8 *data)
 
 	input_report_abs(input_dev, ABS_HAT0X, hat_to_axis[hat][0]);
 	input_report_abs(input_dev, ABS_HAT0Y, hat_to_axis[hat][1]);
-
-	input_report_abs(input_dev, ABS_MISC, data[26] << 8);
 }
 
 static int hori_raw_event(struct hid_device *hdev,
@@ -224,7 +222,7 @@ static int hori_raw_event(struct hid_device *hdev,
 	 * are vendor FFB status reports; parsing them as axis data corrupts
 	 * the wheel/hat position whenever the device sends them.
 	 */
-	if (report->id != 0x01 || len < 27)
+	if (report->id != 0x01 || len < 25)
 		return 0;
 
 	input_dev = hid_get_drvdata(hdev);
@@ -257,7 +255,6 @@ static int hori_input_configured(struct hid_device *hdev,
 	set_bit(ABS_BRAKE, input_dev->absbit);
 	set_bit(ABS_HAT0X, input_dev->absbit);
 	set_bit(ABS_HAT0Y, input_dev->absbit);
-	set_bit(ABS_MISC, input_dev->absbit);
 
 	input_set_abs_params(input_dev, ABS_X, 0, 65535, 255, 0);
 	input_set_abs_params(input_dev, ABS_Y, 0, 65535, 255, 0);
@@ -269,7 +266,6 @@ static int hori_input_configured(struct hid_device *hdev,
 	input_set_abs_params(input_dev, ABS_BRAKE, 0, 65535, 255, 0);
 	input_set_abs_params(input_dev, ABS_HAT0X, -1, 1, 0, 0);
 	input_set_abs_params(input_dev, ABS_HAT0Y, -1, 1, 0, 0);
-	input_set_abs_params(input_dev, ABS_MISC, 0, 255, 255, 0);
 
 	return 0;
 }
@@ -288,6 +284,15 @@ static int hori_input_mapping(struct hid_device *dev, struct hid_input *input,
 	case HID_GD_SLIDER: case HID_GD_HATSWITCH:
 		return -1;
 	}
+
+	/* Vendor-defined usages (report ID 1's trailing bytes, and the
+	 * ff20/ff21 FFB status blocks on report IDs 32/33) would otherwise
+	 * be auto-mapped to a spare ABS_MISC axis by the generic HID input
+	 * mapper, pushing the device past DirectInput/Wine's 8 absolute-axis
+	 * limit and leaving all axes dead under Proton.
+	 */
+	if (((usage->hid & HID_USAGE_PAGE) >> 16) >= 0xff00)
+		return -1;
 
 	return 0;
 }

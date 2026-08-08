@@ -35,6 +35,21 @@ sudo dkms install /usr/src/hid-hori
 ```
 4. Reboot
 
+## Manual build & install
+
+1. Install kernel headers and `clang`/`llvm` for your distro (module is built with `CC=clang LLVM=1`).
+2. Build, install the module, install/reload the udev rules, and reload the driver in one go:
+   ```shell
+   sudo ./scripts/reload.sh
+   ```
+3. Unplug and replug the wheel/shifter so they rebind to `hid-hori` and pick up the new udev permissions.
+4. Verify with `evtest` or `jstest` that axes, hat and buttons respond.
+5. **Playing through Proton/Steam**: if the wheel shows up in Wine's controller list (`joy.cpl`) but the axes don't move in-game, run:
+   ```shell
+   ./scripts/proton-disable-hidraw.sh <wineprefix-path> <wine-binary-path>
+   ```
+   then fully restart the game/Steam. See the script's `--help`-style usage message for how to find those two paths.
+
 **I cannot be held responsible for any damage to the device. The use of this driver is at your own risk**
 
 ![Pedals_work](https://github.com/user-attachments/assets/7f347458-5c01-4d28-bd4c-e2b78a502ef2)
