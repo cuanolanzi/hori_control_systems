@@ -193,9 +193,9 @@ static void parse_tcs_axis_report(struct input_dev *input_dev, u8 *data)
 {
 	u8 hat = data[1] & 0x0f;
 
-	input_report_abs(input_dev, ABS_X, data[10] << 8);
+	input_report_abs(input_dev, ABS_WHEEL, data[10] << 8);
 	input_report_abs(input_dev, ABS_Y, data[12] << 8);
-	input_report_abs(input_dev, ABS_WHEEL, data[14] << 8);
+	input_report_abs(input_dev, ABS_X, data[14] << 8);
 	input_report_abs(input_dev, ABS_RX, data[16] << 8);
 	input_report_abs(input_dev, ABS_RY, data[18] << 8);
 	input_report_abs(input_dev, ABS_CLUTCH, data[20] << 8);
@@ -215,11 +215,19 @@ static void parse_tcs_axis_report(struct input_dev *input_dev, u8 *data)
 static int hori_raw_event(struct hid_device *hdev,
 			  struct hid_report *report, u8 *data, int len)
 {
+	struct input_dev *input_dev;
+
 	if (hdev->product != USB_DEVICE_ID_HORI_TRUCK_WHEEL)
 		return 0;
 
-	/* Several wheels report as this id when operating in emulation mode. */
-	struct input_dev *input_dev = hid_get_drvdata(hdev);
+	/* Only report ID 1 carries axis/hat/button data. Report IDs 32/33
+	 * are vendor FFB status reports; parsing them as axis data corrupts
+	 * the wheel/hat position whenever the device sends them.
+	 */
+	if (report->id != 0x01 || len < 27)
+		return 0;
+
+	input_dev = hid_get_drvdata(hdev);
 
 	parse_tcs_axis_report(input_dev, data);
 	input_sync(input_dev);
